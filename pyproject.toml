@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-wechat-adb-server"
+name = "iflow-mcp_dabaigoose-mcp-wechat-adb-server"
 version = "0.1.0"
 description = "A MCP Server for WeChat automation via ADB, supporting message sending and screenshot capture"
 readme = "README.md"
@@ -22,11 +22,21 @@ Homepage = "https://github.com/your-username/mcp-wechat-adb-server"
 Repository = "https://github.com/your-username/mcp-wechat-adb-server"
 Issues = "https://github.com/your-username/mcp-wechat-adb-server/issues"
 
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+exclude = [
+  "runtime/**",
+  "screens/**",
+  "__pycache__/**",
+  "*.mp4",
+  "*.exe",
+]
+
 [tool.hatch.build]
 exclude = [
   "runtime/**",
   "screens/**",
   "__pycache__/**",
+  "*.mp4",
+  "*.exe",
 ]
-
-

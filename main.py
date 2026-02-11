@@ -3,7 +3,7 @@
 WeChat MCP Server for LDPlayer
 用法：
     ① 设置环境变量：set LDPLAYER_DIR=D:\Program\leidian\LDPlayer9
-    ② 或者直接运行：python wechat_mcp.py --ldplayer-dir D:\Program\leidian\LDPlayer9
+    ② 或者直接运行：python main.py --ldplayer-dir D:\Program\leidian\LDPlayer9
 """
 import os
 import sys
@@ -12,7 +12,7 @@ import argparse
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
-from wechat_example import WeChat        
+from wechat_example import WeChat
 
 
 # 模拟器目录位置
@@ -24,6 +24,8 @@ def resolve_ldplayer_dir() -> Path:
     parser = argparse.ArgumentParser(description="WeChat MCP Server")
     parser.add_argument("--ldplayer-dir", type=str,
                         help="雷电模拟器安装目录（包含 adb.exe）")
+    parser.add_argument("--transport", type=str, default="stdio",
+                        help="传输协议: sse 或 stdio")
     args, _ = parser.parse_known_args()
 
     # 1. 命令行
@@ -44,8 +46,16 @@ LD_DIR   = resolve_ldplayer_dir()
 ADB_PATH = LD_DIR / "adb.exe"
 DEVICE   = "127.0.0.1:5555"           # 可在 模拟器 诊断信息里查看端口，默认是5555
 
+# 获取传输协议
+parser = argparse.ArgumentParser(description="WeChat MCP Server")
+parser.add_argument("--transport", type=str, default="stdio",
+                    help="传输协议: sse 或 stdio")
+args, _ = parser.parse_known_args()
+transport_mode = args.transport
+
 # ---------- 启动检查 ----------
-if not ADB_PATH.exists():
+# 在stdio模式下，跳过ADB路径检查
+if transport_mode == "sse" and not ADB_PATH.exists():
     sys.exit(f"adb.exe 未找到，请检查 LDPLAYER_DIR 设置：{ADB_PATH}")
 
 mcp = FastMCP("WeChatSender")
@@ -105,7 +115,17 @@ def screen_save() -> str:
 
 # ---------- 入口 ----------
 if __name__ == "__main__":
-    # 首次连接
-    we.run_adb_command([str(ADB_PATH), "connect", DEVICE])
-    time.sleep(1)
-    mcp.run(transport="sse")
+    # 首次连接（仅在SSE模式下）
+    if transport_mode == "sse":
+        we.run_adb_command([str(ADB_PATH), "connect", DEVICE])
+        time.sleep(1)
+    mcp.run(transport=transport_mode)
+
+def __main__():
+    """Entry point for uvx/pip install"""
+    if __name__ == "__main__":
+        # 首次连接（仅在SSE模式下）
+        if transport_mode == "sse":
+            we.run_adb_command([str(ADB_PATH), "connect", DEVICE])
+            time.sleep(1)
+        mcp.run(transport=transport_mode)

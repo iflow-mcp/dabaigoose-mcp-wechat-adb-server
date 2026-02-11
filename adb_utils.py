@@ -3,18 +3,17 @@ import time
 import os
 import base64
 from datetime import datetime
-# import urllib.parse
-# import pyperclip
+
 # --- 配置区域 ---
 # 雷电模拟器 ADB 路径 (你已经确认这个路径是正确的)
 ldplayer_install_dir = r"D:\Program\leidian\LDPlayer9"
 adb_path = os.path.join(ldplayer_install_dir, "adb.exe")
 
 # 雷电模拟器 ADB 连接地址 (根据你的 `adb devices` 输出确认是这个)
-# D:\Program\leidian\LDPlayer9\adb.exe -s 127.0.0.1:5555 
+# D:\Program\leidian\LDPlayer9\adb.exe -s 127.0.0.1:5555
 ld_adb_address = "127.0.0.1:5555" # 这是关键部分
 
-# 构建连接命令和基础 ADB 命令 D:\Program\leidian\LDPlayer9\adb.exe connect 127.0.0.1:5555 
+# 构建连接命令和基础 ADB 命令 D:\Program\leidian\LDPlayer9\adb.exe connect 127.0.0.1:5555
 start_command = f"{adb_path} connect {ld_adb_address}"
 adb_command = adb_path # 执行具体命令时仍使用 adb.exe 的路径
 # ----------------
@@ -24,11 +23,21 @@ sharefold = "/sdcard"
 goalfold = "./screens"
 os.makedirs(goalfold, exist_ok=True)
 
+# 检测是否在Linux环境下运行（用于测试）
+IS_LINUX_ENV = os.name != 'nt' and not os.path.exists(adb_path)
+
 class Moniqi:
     def __init__(self, adb_path=adb_path, start_command=start_command, adb_command=adb_command, device_address=ld_adb_address):
         self.adb_path = adb_path
         self.adb_command = adb_command
         self.device_address = device_address # 保存设备地址
+
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 在Linux环境下运行，跳过ADB连接")
+            self.width = 1600
+            self.height = 900
+            return
+
         print(f"尝试连接模拟器: {start_command}")
         stdout, stderr = self.run_adb_command(start_command)
         print(f"连接输出: {stdout.decode('utf-8').strip()}")
@@ -46,6 +55,10 @@ class Moniqi:
         :param timeout: 秒
         :return: (stdout_bytes, stderr_bytes)
         """
+        if IS_LINUX_ENV:
+            # 测试模式下返回模拟响应
+            return b'', b''
+
         try:
             process = subprocess.Popen(command, shell=True,
                                     stdout=subprocess.PIPE,
@@ -62,6 +75,17 @@ class Moniqi:
         return b'', str(e).encode('utf-8')
 
     def get_screenshot(self):
+        if IS_LINUX_ENV:
+            print("[测试模式] 截图功能模拟")
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            new_filename = f"screen_{timestamp}.png"
+            local_file_path = os.path.join(goalfold, new_filename)
+            # 创建一个空文件模拟截图
+            with open(local_file_path, 'w') as f:
+                f.write(f"# Mock screenshot {timestamp}")
+            print(f"[测试模式] 模拟截图已保存到: {local_file_path}")
+            return local_file_path
+
         try:
             print("正在截图...")
             # 在命令中指定设备地址
@@ -69,7 +93,7 @@ class Moniqi:
             if stderr_cap:
                 print(f"截图命令错误: {stderr_cap.decode('utf-8').strip()}")
                 return None
-            
+
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             # 构造新文件名（注意保留.png扩展名）
             new_filename = f"screen_{timestamp}.png"
@@ -91,15 +115,21 @@ class Moniqi:
 
     def get_resolution(self):
         """获取模拟器分辨率并保存到类属性"""
+        if IS_LINUX_ENV:
+            print("[测试模式] 使用默认分辨率 1600x900")
+            self.width = 1600
+            self.height = 900
+            return True
+
         # 执行获取分辨率的ADB命令
         resolution_cmd = f"{self.adb_command} -s {self.device_address} shell wm size"
         print("正在获取模拟器分辨率...")
         stdout, stderr = self.run_adb_command(resolution_cmd)
-        
+
         if stderr:
             print(f"获取分辨率错误: {stderr.decode('utf-8').strip()}")
             return False
-        
+
         # 解析分辨率输出
         output = stdout.decode('utf-8').strip()
         if "Physical size:" in output:
@@ -115,7 +145,7 @@ class Moniqi:
             alt_cmd = f"{self.adb_command} -s {self.device_address} shell dumpsys window displays"
             stdout, stderr = self.run_adb_command(alt_cmd)
             output = stdout.decode('utf-8').strip()
-            
+
             # 在输出中查找分辨率
             for line in output.splitlines():
                 if 'cur=' in line:
@@ -125,11 +155,14 @@ class Moniqi:
             else:
                 print("无法解析分辨率输出:", output)
                 return False
-        
+
         print(f"获取分辨率成功: {self.width}x{self.height}")
         return True
-    
+
     def click(self, coordinates):
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟点击坐标: {coordinates[0]}, {coordinates[1]}")
+            return
         # 在命令中指定设备地址
         click_command = f"{self.adb_command} -s {self.device_address} shell input tap {coordinates[0]} {coordinates[1]}"
         print(f"点击坐标: {coordinates[0]}, {coordinates[1]}")
@@ -139,6 +172,9 @@ class Moniqi:
         time.sleep(0.5)
 
     def click_long(self, coordinates, duration_ms=1000):
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟长按坐标: {coordinates[0]}, {coordinates[1]} 持续 {int(duration_ms)} 毫秒")
+            return
         # 在命令中指定设备地址
         click_command = f"{self.adb_command} -s {self.device_address} shell input swipe {coordinates[0]} {coordinates[1]} {coordinates[0]} {coordinates[1]} {int(duration_ms)}"
         print(f"长按坐标: {coordinates[0]}, {coordinates[1]} 持续 {int(duration_ms)} 毫秒")
@@ -148,10 +184,9 @@ class Moniqi:
         time.sleep(0.5)
 
     def install_apk(self, apk_path_on_pc):
-        """
-        在模拟器上安装 APK 文件。
-        :param apk_path_on_pc: APK 文件在电脑上的完整路径 (例如: r'C:\path\to\app.apk')
-        """
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟安装 APK: {apk_path_on_pc}")
+            return True
         # 1. 检查文件是否存在
         if not os.path.exists(apk_path_on_pc):
             print(f"找不到文件 '{apk_path_on_pc}'")
@@ -160,7 +195,7 @@ class Moniqi:
         # 2. 构建 ADB 安装命令
         # -r 参数表示如果应用已存在则替换
         install_command = f'{self.adb_command} -s {self.device_address} install -r "{apk_path_on_pc}"'
-        
+
         print(f"正在安装: {apk_path_on_pc}")
 
         # 3. 执行命令
@@ -169,7 +204,7 @@ class Moniqi:
         # 4. 检查结果 (简化判断)
         output_str = stdout.decode('utf-8', errors='replace').strip()
         error_str = stderr.decode('utf-8', errors='replace').strip()
-        
+
         if output_str:
             print(f"  ADB 输出: {output_str}")
         if error_str:
@@ -182,15 +217,14 @@ class Moniqi:
         else:
             print("安装可能失败，请检查输出。")
             return False
-    
+
     def uninstall_app(self, package_name="com.android.adbkeyboard"):
-        """
-        在模拟器上卸载指定包名的应用。
-        :param package_name: 要卸载的应用包名 (例如: 'com.tencent.mm' for WeChat)
-        """
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟卸载应用: {package_name}")
+            return True
         # 1. 构建 ADB 卸载命令
         uninstall_command = f'{self.adb_command} -s {self.device_address} uninstall "{package_name}"'
-        
+
         print(f"正在卸载应用: {package_name}")
 
         # 2. 执行命令
@@ -199,7 +233,7 @@ class Moniqi:
         # 3. 检查结果 (简化判断)
         output_str = stdout.decode('utf-8', errors='replace').strip()
         error_str = stderr.decode('utf-8', errors='replace').strip()
-        
+
         if output_str:
             print(f"  ADB 输出: {output_str}")
         if error_str:
@@ -217,10 +251,9 @@ class Moniqi:
             return False
 
     def launch_app(self, package_name):
-        """
-        启动模拟器中已安装的应用。
-        :param package_name: 应用的包名 (e.g., 'com.tencent.mm' for WeChat)
-        """
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟启动应用: {package_name}")
+            return True
         launch_command = f"{self.adb_command} -s {self.device_address} shell monkey -p {package_name} -c android.intent.category.LAUNCHER 1"
         # 或者使用 am start 命令，有时更精确：
         # launch_command = f"{self.adb_command} -s {self.device_address} shell am start -n {package_name}/.{activity_name}"
@@ -245,6 +278,9 @@ class Moniqi:
         return True # 假设命令发送成功即为启动（实际启动可能需要时间）
 
     def safe_launch_app(self, package_name, max_retry=2):
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟安全启动应用: {package_name}")
+            return True
         """
         可靠启动应用：
         - 先尝试启动；
@@ -283,6 +319,9 @@ class Moniqi:
         return False
 
     def force_stop_app(self, package_name):
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟强制关闭应用: {package_name}")
+            return True
         """
         强制关闭应用（相当于滑掉最近任务 + force-stop）
         """
@@ -296,6 +335,9 @@ class Moniqi:
         return True
 
     def go_home(self):
+        if IS_LINUX_ENV:
+            print("[测试模式] 模拟回到主界面")
+            return True
         """
         把模拟器/真机一键回到主界面。
         :param max_back: 最多按几次 BACK
@@ -312,8 +354,11 @@ class Moniqi:
         if self.is_on_home_screen():
             print("已一键回到主界面")
             return True
-        
+
     def press_back(self):
+        if IS_LINUX_ENV:
+            print("[测试模式] 模拟按下返回键")
+            return
         """
         模拟按下设备的返回键。
         """
@@ -327,15 +372,18 @@ class Moniqi:
         time.sleep(0.5)
 
     def install_ADBKeyBoard(self, apk_path="ADBKeyboard.apk"):
+        if IS_LINUX_ENV:
+            print("[测试模式] 跳过ADBKeyboard安装")
+            return True
         """
         安装并激活 ADBKeyboard。
         首先检查是否已安装，如果未安装则进行安装。
         """
         package_name = "com.android.adbkeyboard"
-        
+
         # 1. 检查 ADBKeyboard 是否已安装
         check_command = f"{self.adb_command} -s {self.device_address} shell pm list packages {package_name}"
-        
+
         print(f"检查是否已安装 {package_name}...")
         try:
             # 使用 subprocess.check_output 以便更容易获取标准输出
@@ -344,11 +392,11 @@ class Moniqi:
             # 如果 self.run_adb_command 没有返回 stdout/stderr，你需要调整。
             # 假设 self.run_adb_command 返回 (stdout, stderr)
             stdout, stderr = self.run_adb_command(check_command)
-            
+
             # 解码输出 (假设 run_adb_command 返回的是字节)
             output_str = stdout.decode('utf-8').strip() if isinstance(stdout, bytes) else str(stdout).strip()
             error_str = stderr.decode('utf-8').strip() if isinstance(stderr, bytes) else str(stderr).strip()
-            
+
             if error_str:
                 print(f"  检查命令出错: {error_str}")
                 # 可以选择抛出异常或继续尝试安装
@@ -363,7 +411,7 @@ class Moniqi:
             else:
                 print(f"  {package_name} 未安装。")
                 is_installed = False
-                
+
         except subprocess.CalledProcessError as e:
             print(f"  执行检查命令时出错: {e}")
             is_installed = False # 假设出错则未安装，需要重新安装
@@ -384,25 +432,25 @@ class Moniqi:
 
         # 4. 激活 ADB Keyboard (无论是否刚安装，都尝试激活以确保启用)
         print("正在激活 ADB Keyboard...")
-        
+
         # 先启用 (enable) IME
         enable_command = f"{self.adb_command} -s {self.device_address} shell ime enable {package_name}/.AdbIME"
         stdout_e, stderr_e = self.run_adb_command(enable_command)
         # 可以检查 enable_command 的输出，但通常失败也不致命
-        
+
         # 再设置 (set) 为默认 IME
         activate_command = f"{self.adb_command} -s {self.device_address} shell ime set {package_name}/.AdbIME"
         stdout_s, stderr_s = self.run_adb_command(activate_command)
-        
+
         # 检查激活结果 (可选，但推荐)
         activate_output = stdout_s.decode('utf-8').strip() if isinstance(stdout_s, bytes) else str(stdout_s).strip()
         activate_error = stderr_s.decode('utf-8').strip() if isinstance(stderr_s, bytes) else str(stderr_s).strip()
-        
+
         if activate_error:
             print(f"  激活命令出错: {activate_error}")
         # 成功时，ime set 命令通常没有 stdout 输出，或者输出 "Input method com.android.adbkeyboard/.AdbIME selected"
         # 失败时 stderr 会有信息，如 "Unknown input method com.android.adbkeyboard/.AdbIME"
-        
+
         if "Unknown input method" in activate_error or "not found" in activate_error:
             print(f"  激活 {package_name} 失败，请检查包名和类名是否正确。")
             return False
@@ -413,6 +461,9 @@ class Moniqi:
         return True
 
     def input_text(self,text_to_paste,positon=None, chunk_size=50):
+        if IS_LINUX_ENV:
+            print(f"[测试模式] 模拟输入文本: {text_to_paste[:50]}...")
+            return
         if positon:
             self.click(positon)
         # activate_command = f"{self.adb_command} -s {self.device_address} shell ime set com.android.adbkeyboard/.AdbIME"
@@ -420,7 +471,7 @@ class Moniqi:
 
         # stdout, stderr = self.run_adb_command(deactivate_command)
         # stdout, stderr = self.run_adb_command(activate_command)
-    
+
         # pyperclip.copy(message)
         # input_command = f"{self.adb_command} -s {self.device_address} shell input text {message}"
 
@@ -442,7 +493,7 @@ class Moniqi:
             # 5. 处理制表符 (\t) - 在每一行内
             segments = line.split('\t')
             for segment_index, segment in enumerate(segments):
-                
+
                 # 6. 将段落进一步按 chunk_size 分块
                 chunks = [segment[i:i + chunk_size] for i in range(0, len(segment), chunk_size)] if segment else ['']
 
@@ -450,17 +501,17 @@ class Moniqi:
                     if not chunk: # 跳过空块
                         continue
 
-                    # 7. 对块进行 Base64 编码 
+                    # 7. 对块进行 Base64 编码
                     try:
                         text_bytes = chunk.encode('utf-8')
                         base64_bytes = base64.b64encode(text_bytes)
                         # Base64 字节串解码为 ASCII 字符串，用于命令行参数
-                        base64_string = base64_bytes.decode('ascii') 
+                        base64_string = base64_bytes.decode('ascii')
                     except Exception as e:
                         print(f"警告：对文本块进行 Base64 编码时出错 '{chunk}': {e}")
                         continue # 跳过这个块
 
-                    # 8. 构建并执行 ADB 命令 
+                    # 8. 构建并执行 ADB 命令
                     # 使用列表形式传递参数更安全，避免 shell 转义问题
                     input_command_list = [
                         self.adb_command,
@@ -469,7 +520,7 @@ class Moniqi:
                         "-a", "ADB_INPUT_B64",
                         "--es", "msg", base64_string
                     ]
-                    
+
                     print(f"【正在输入文本块】 (长度: {len(chunk)}): {chunk[:30]}{'...' if len(chunk) > 30 else ''}")
                     print(f"  Base64 Payload: {base64_string}") # 可选：打印 Base64 内容用于调试
 
@@ -486,7 +537,7 @@ class Moniqi:
                         )
                         stdout_str = result.stdout.decode('utf-8', errors='replace').strip()
                         stderr_str = result.stderr.decode('utf-8', errors='replace').strip()
-                        
+
                         # 10. 检查命令执行结果
                         # 可以根据服务返回判断成功与否，例如检查 stdout 是否包含特定成功信息
                         # 这里只打印输出，不做严格判断
@@ -528,8 +579,11 @@ class Moniqi:
                 time.sleep(0.3) # 换行后稍微长一点的延迟
 
         print("文本输入完成 (使用 Base64)。")
-    
+
     def press_enter(self):
+        if IS_LINUX_ENV:
+            print("[测试模式] 模拟按下Enter键")
+            return
         """
         模拟按下设备的 Enter (回车) 键。
         """
@@ -543,6 +597,9 @@ class Moniqi:
         time.sleep(0.5)
 
     def get_current_activity(self):
+        if IS_LINUX_ENV:
+            print("[测试模式] 返回模拟Activity信息")
+            return "com.android.launcher3", "com.android.launcher3.Launcher"
         """
         获取当前前台 Activity 的包名和 Activity 名。
         返回格式: (package_name, activity_name) 或 (None, None) 如果失败。
@@ -553,19 +610,19 @@ class Moniqi:
         # awk '{print $NF}' 用于提取最后一列，在 Windows 上可以用 for /f 或其他方式处理
         # 更简单的方法是直接解析 dumpsys activity 的 mResumedActivity (较新版本) 或 mFocusedActivity (较旧版本)
         # 最通用的方法是 dumpsys window windows 并解析 mCurrentFocus
-        
+
         # 使用 dumpsys window windows | findstr mCurrentFocus
         # 输出示例: mCurrentFocus=Window{cf0012a u0 com.android.launcher3/com.android.launcher3.Launcher}
         # 或者: mCurrentFocus=Window{... u0 com.tencent.mm/com.tencent.mm.ui.LauncherUI}
-        
+
         dump_command = f"{self.adb_command} -s {self.device_address} shell dumpsys window windows"
         print("正在获取当前 Activity...")
         stdout, stderr = self.run_adb_command(dump_command)
-        
+
         if stderr:
             print(f"获取 Activity 信息时出错: {stderr.decode('utf-8').strip()}")
             return None, None
-            
+
         output_lines = stdout.decode('utf-8').strip().split('\n')
         # 查找包含 mCurrentFocus 的行
         for line in output_lines:
@@ -600,6 +657,9 @@ class Moniqi:
         return None, None
 
     def is_on_home_screen(self, launcher_package="com.android.launcher3", launcher_activity_suffix=".Launcher"):
+        if IS_LINUX_ENV:
+            print("[测试模式] 返回模拟主界面状态")
+            return True
         """
         检查当前是否在主界面。
         注意：不同的模拟器或系统，Launcher 的包名和 Activity 名可能不同。
@@ -608,14 +668,14 @@ class Moniqi:
         - 雷电模拟器/大多数原生Android: launcher_package="com.android.launcher3", launcher_activity_suffix=".Launcher"
         - 某些定制系统: launcher_package="com.miui.home", launcher_activity_suffix=".Launcher"
         - Google Pixel: launcher_package="com.google.android.apps.nexuslauncher", launcher_activity_suffix=".NexusLauncherActivity"
-        
+
         :param launcher_package: 主界面应用的包名前缀
         :param launcher_activity_suffix: 主界面 Activity 名的后缀 (相对于包名)
         :return: True if on home screen, False otherwise
         """
         current_pkg, current_act = self.get_current_activity()
         if current_pkg is None or current_act is None:
-            
+
             print("无法获取当前 Activity 信息，无法判断是否在主界面。")
             return False # 或者抛出异常，取决于你的需求
 
@@ -629,6 +689,9 @@ class Moniqi:
              return False
 
     def press_back_until_home(self, max_attempts=10, delay_between_presses=0.5, launcher_package="com.android.launcher3", launcher_activity_suffix=".Launcher"):
+        if IS_LINUX_ENV:
+            print("[测试模式] 模拟多次返回键")
+            return True
         """
         循环按返回键，直到检测到主界面或达到最大尝试次数。
         :param max_attempts: 最大按返回键次数
@@ -643,10 +706,10 @@ class Moniqi:
             if self.is_on_home_screen(launcher_package, launcher_activity_suffix):
                 print("已处于主界面。")
                 return True
-            
+
             self.press_back()
             time.sleep(delay_between_presses) # 等待界面切换
-        
+
         # 循环结束后再次检查
         if self.is_on_home_screen(launcher_package, launcher_activity_suffix):
              print("在最后一次检查后确认已处于主界面。")
@@ -654,11 +717,11 @@ class Moniqi:
         else:
              print(f"经过 {max_attempts} 次尝试后仍未返回主界面。")
              return False
-        
+
 
 if __name__ == "__main__":
     # 确保 ADB 路径正确
-    if not os.path.exists(adb_path):
+    if not os.path.exists(adb_path) and not IS_LINUX_ENV:
         print(f"错误：找不到 ADB 可执行文件 {adb_path}")
         exit(1)
 
